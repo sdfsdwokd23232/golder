@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Gift Card Order Management</title>
+<style>
+  /* Basic styles */
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #1e293b;
+    color: #cbd5e1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: #0f172a;
+    padding: 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 1.6rem;
+    color: #38bdf8;
+  }
+  button {
+    cursor: pointer;
+    background-color: #0284c7;
+    border: none;
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    color: #e0f2fe;
+    font-weight: 600;
+    transition: background-color 0.3s ease;
+  }
+  button:hover, button:focus {
+    background-color: #0369a1;
+    outline: none;
+  }
+  main {
+    flex-grow: 1;
+    padding: 1rem;
+    max-width: 1200px;
+    margin: auto;
+    width: 100%;
+  }
+
+  /* Notification */
+  #notification {
+    position: fixed;
+    bottom: 1rem;
+    right: 1rem;
+    background-color: #0284c7;
+    padding: 1rem 1.5rem;
+    border-radius: 0.75rem;
+    color: #e0f2fe;
+    box-shadow: 0 0 15px #0284c7aa;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+    z-index: 1000;
+  }
+  #notification.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Login Modal */
+  #loginModal {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.8);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
+  }
+  #loginModal.active {
+    display: flex;
+  }
+  #loginModal .modal-content {
+    background: #0f172a;
+    padding: 2rem;
+    border-radius: 1rem;
+    width: 320px;
+    box-shadow: 0 0 10px #38bdf8aa;
+  }
+  #loginModal h2 {
+    margin-top: 0;
+    color: #38bdf8;
+  }
+  #loginModal label {
+    display: block;
+    margin-bottom: 0.3rem;
+    font-weight: 600;
+  }
+  #loginModal input[type="text"],
+  #loginModal input[type="password"] {
+    width: 100%;
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    border: none;
+    background-color: #475569;
+    color: #e0f2fe;
+    margin-bottom: 1rem;
+    font-size: 1rem;
+  }
+  #loginError {
+    color: #f87171;
+    margin-bottom: 1rem;
+    min-height: 1.2rem;
+  }
+
+  /* Admin Panel */
+  #adminPanel {
+    display: none;
+    background-color: #334155;
+    padding: 1rem;
+    border-radius: 1rem;
+    margin-top: 1rem;
+  }
+  #adminPanel h3 {
+    margin-top: 0;
+    color: #7dd3fc;
+  }
+
+  /* Order List */
+  .order-item {
+    background-color: #475569;
+    border-radius: 1rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+  }
+  .order-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .order-code {
+    font-weight: 700;
+    color: #7dd3fc;
+  }
+  .status-label {
+    font-weight: 600;
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.5rem;
+    color: #e0f2fe;
+  }
+  .status-pending {
+    background-color: #fbbf24;
+  }
+  .status-approved {
+    background-color: #22c55e;
+  }
+  .status-rejected {
+    background-color: #ef4444;
+  }
+
+  textarea {
+    background: #334155;
+    color: #e0f2fe;
+    border: none;
+    border-radius: 0.75rem;
+    padding: 0.5rem;
+    resize: vertical;
+    font-size: 1rem;
+    width: 100%;
+  }
+
+  .order-actions {
+    margin-top: 0.5rem;
+    display: flex;
+    gap: 0.5rem;
+  }
+  .btn-small {
+    background-color: #0284c7;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.9rem;
+    border-radius: 0.5rem;
+    flex-grow: 1;
+  }
+  .btn-small:hover {
+    background-color: #0369a1;
+  }
+
+  /* Filters and search */
+  #filters {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+  #filters > * {
+    flex-grow: 1;
+    min-width: 150px;
+  }
+  #filters input, #filters select {
+    width: 100%;
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    border: none;
+    background-color: #475569;
+    color: #e0f2fe;
+    font-size: 1rem;
+  }
+
+  /* Chart container */
+  #chartContainer {
+    height: 300px;
+    margin-top: 1rem;
+  }
+
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Gift Card Orders</h1>
+  <button id="adminLoginBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="loginModal">Admin Login</button>
+</header>
+
+<main>
+  <div id="notification" role="alert" aria-live="assertive" aria-atomic="true"></div>
+
+  <div id="filters" aria-label="Filter and search orders">
+    <input type="number" id="filterInput" placeholder="Min card value ($)" aria-label="Minimum card value filter" min="0" />
+    <input type="text" id="searchInput" placeholder="Search by code or wallet" aria-label="Search orders by card code or wallet" />
+    <select id="sortSelect" aria-label="Sort orders">
+      <option value="date-desc">Date: Newest first</option>
+      <option value="date-asc">Date: Oldest first</option>
+      <option value="value-desc">Value: High to low</option>
+      <option value="value-asc">Value: Low to high</option>
+      <option value="status">Status</option>
+    </select>
+  </div>
+
+  <div id="giftCardLogs" aria-live="polite" aria-relevant="additions"></div>
+
+  <section id="adminPanel" aria-label="Admin panel">
+    <h3>Summary</h3>
+    <p>Total Orders: <span id="totalOrders">0</span></p>
+    <p>Total Amount: $<span id="totalAmount">0.00</span></p>
+    <p>Approved Orders: <span id="approvedCount">0</span></p>
+    <p>Pending Orders: <span id="pendingCount">0</span></p>
+    <button id="logoutAdminBtn" aria-label="Logout admin">Logout</button>
+    <div id="chartContainer">
+      <canvas id="ordersChart" aria-label="Orders chart"></canvas>
+    </div>
+  </section>
+</main>
+
+<!-- Login Modal -->
+<div id="loginModal" aria-modal="true" role="dialog" aria-hidden="true" aria-labelledby="loginTitle" tabindex="-1">
+  <div class="modal-content">
+    <h2 id="loginTitle">Admin Login</h2>
+    <form id="loginForm" autocomplete="off">
+      <label for="username">Username</label>
+      <input type="text" id="username" required autocomplete="username" />
+      <label for="password">Password</label>
+      <input type="password" id="password" required autocomplete="current-password" />
+      <div id="loginError" role="alert" aria-live="assertive"></div>
+      <button type="submit">Login</button>
+    </form>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  'use strict';
+
+  // Admin credentials (hashed for security in real scenario)
+  const ADMIN_CREDENTIALS = {
+    username: 'admin',
+    // sha256 hash of 'admin123'
+    passwordHash: '6ca2756ca36a5c34ef9d4e731fc63670d87b7c7025a8570a06d99b53c8d621b4'
+  };
+
+  // Helper to hash password with SHA-256
+  async function sha256(message) {
+    const msgBuffer = new TextEncoder().encode(message);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  // DOM elements
+  const adminLoginBtn = document.getElementById('adminLoginBtn');
+  const loginModal = document.getElementById('loginModal');
+  const loginForm = document.getElementById('loginForm');
+  const loginError = document.getElementById('loginError');
+  const adminPanel = document.getElementById('adminPanel');
+  const logoutAdminBtn = document.getElementById('logoutAdminBtn');
+  const giftCardLogs = document.getElementById('giftCardLogs');
+  const filterInput = document.getElementById('filterInput');
+  const searchInput = document.getElementById('searchInput');
+  const sortSelect = document.getElementById('sortSelect');
+  const totalOrdersSpan = document.getElementById('totalOrders');
+  const totalAmountSpan = document.getElementById('totalAmount');
+  const approvedCountSpan = document.getElementById('approvedCount');
+  const pendingCountSpan = document.getElementById('pendingCount');
+  const ctx = document.getElementById('ordersChart').getContext('2d');
+
+  // State
+  let adminLoggedIn = false;
+  let orders = [];
+
+  // Notification helper
+  const notification = document.getElementById('notification');
+  let notificationTimeout;
+  function showNotification(msg) {
+    notification.textContent = msg;
+    notification.classList.add('show');
+    clearTimeout(notificationTimeout);
+    notificationTimeout = setTimeout(() => {
+      notification.classList.remove('show');
+    }, 4000);
+  }
+
+  // Load orders from localStorage
+  function loadOrders() {
+    const data = localStorage.getItem('orders');
+    orders = data ? JSON.parse(data) : [];
+    renderOrders();
+    updateSummaryStats();
+    updateChart();
+  }
+
+  // Save orders to localStorage
+  function saveOrders() {
+    localStorage.setItem('orders', JSON.stringify(orders));
+  }
+
+  // Format date
+  function formatDate(dateStr) {
+    const d = new Date(dateStr);
+    return d.toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' });
+  }
+
+  // Admin login modal toggle
+  adminLoginBtn.addEventListener('click', () => {
+    if(adminLoggedIn) return;
+    loginModal.classList.add('active');
+    loginModal.setAttribute('aria-hidden', 'false');
+    adminLoginBtn.setAttribute('aria-expanded', 'true');
+    loginError.textContent = '';
+    loginForm.username.value = '';
+    loginForm.password.value = '';
+    loginForm.username.focus();
+  });
+
+  // Admin login form submit
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const username = loginForm.username.value.trim();
+    const password = loginForm.password.value;
+    const passwordHash = await sha256(password);
+    if(username === ADMIN_CREDENTIALS.username && passwordHash === ADMIN_CREDENTIALS.passwordHash){
+      adminLoggedIn = true;
+      loginModal.classList.remove('active');
+      loginModal.setAttribute('aria-hidden', 'true');
+      adminLoginBtn.setAttribute('aria-expanded', 'false');
+      showNotification('Admin login successful.');
+      renderAdminPanel();
+    } else {
+      loginError.textContent = 'Incorrect username or password.';
+    }
+  });
+
+  // Logout admin
+  logoutAdminBtn.addEventListener('click', () => {
+    adminLoggedIn = false;
+    adminPanel.style.display = 'none';
+    showNotification('Logged out from admin account.');
+  });
+
+  // Render orders list in admin panel
+  function renderAdminPanel() {
+    if(!adminLoggedIn) return;
+    adminPanel.style.display = 'block';
+
+    renderOrders();
+    updateSummaryStats();
+    updateChart();
+  }
+
+  // Render orders filtered/sorted by UI inputs
+  function renderOrders(){
+    let filteredOrders = [...orders];
+
+    // Filter by minimum value
+    const minVal = parseFloat(filterInput.value);
+    if(!isNaN(minVal)){
+      filteredOrders = filteredOrders.filter(o => o.cardValue >= minVal);
+    }
+
+    // Search by code or wallet
+    const searchText = searchInput.value.trim().toLowerCase();
+    if(searchText){
+      filteredOrders = filteredOrders.filter(o =>
+        o.cardCode.toLowerCase().includes(searchText) ||
+        o.usdtWallet.toLowerCase().includes(searchText)
+      );
+    }
+
+    // Sort
+    switch(sortSelect.value){
+      case 'date-desc':
+        filteredOrders.sort((a,b) => new Date(b.date) - new Date(a.date));
+        break;
+      case 'date-asc':
+        filteredOrders.sort((a,b) => new Date(a.date) - new Date(b.date));
+        break;
+      case 'value-desc':
+        filteredOrders.sort((a,b) => b.cardValue - a.cardValue);
+        break;
+      case 'value-asc':
+        filteredOrders.sort((a,b) => a.cardValue - b.cardValue);
+        break;
+      case 'status':
+        const statusOrder = { approved: 1, pending: 2, rejected: 3 };
+        filteredOrders.sort((a,b) => (statusOrder[a.status] || 4) - (statusOrder[b.status] || 4));
+        break;
+    }
+
+    giftCardLogs.innerHTML = '';
+    if(filteredOrders.length === 0){
+      giftCardLogs.innerHTML = '<p style="text-align:center; color:#94a3b8;">No orders found.</p>';
+      return;
+    }
+
+    filteredOrders.forEach(order => {
+      const div = document.createElement('div');
+      div.className = 'order-item';
+      div.setAttribute('tabindex', '0');
+
+      const dateFormatted = formatDate(order.date);
+      const statusClass = {
+        pending: 'status-pending',
+        approved: 'status-approved',
+        rejected: 'status-rejected',
+      }[order.status] || '';
+
+      div.innerHTML = `
+        <div class="order-header">
+          <span class="order-code" title="Gift Card Code">${order.cardCode}</span>
+          <span>${dateFormatted}</span>
+          <span class="status-label ${statusClass}" aria-label="Order status">${order.status === 'pending' ? 'Pending' : order.status === 'approved' ? 'Approved' : 'Rejected'}</span>
+        </div>
+        <div>Amount: $${order.cardValue.toFixed(2)}</div>
+        <div>USDT Wallet: <code>${order.usdtWallet}</code></div>
+        <div>
+          <label for="note-${order.id}">Note:</label><br />
+          <textarea id="note-${order.id}" rows="2" placeholder="Add a note..." aria-label="Order note">${order.note || ''}</textarea>
+        </div>
+        <div class="order-actions" role="group" aria-label="Order actions">
+          <button class="btn-small btn-approve" data-id="${order.id}" aria-label="Approve order">Approve</button>
+          <button class="btn-small btn-reject" data-id="${order.id}" aria-label="Reject order">Reject</button>
+          <button class="btn-small btn-delete" data-id="${order.id}" aria-label="Delete order">Delete</button>
+        </div>
+      `;
+
+      // Handle note changes
+      const noteTextarea = div.querySelector('textarea');
+      noteTextarea.addEventListener('input', (e) => {
+        const idx = orders.findIndex(o => o.id === order.id);
+        if(idx !== -1){
+          orders[idx].note = e.target.value;
+          saveOrders();
+        }
+      });
+
+      giftCardLogs.appendChild(div);
+    });
+
+    // Attach event listeners for approve, reject, delete buttons
+    giftCardLogs.querySelectorAll('.btn-approve').forEach(btn => {
+      btn.onclick = () => {
+        const id = Number(btn.dataset.id);
+        updateOrderStatus(id, 'approved');
+      };
+    });
+    giftCardLogs.querySelectorAll('.btn-reject').forEach(btn => {
+      btn.onclick = () => {
+        const id = Number(btn.dataset.id);
+        updateOrderStatus(id, 'rejected');
+      };
+    });
+    giftCardLogs.querySelectorAll('.btn-delete').forEach(btn => {
+      btn.onclick = () => {
+        const id = Number(btn.dataset.id);
+        if(confirm('Are you sure you want to delete this order?')){
+          orders = orders.filter(o => o.id !== id);
+          saveOrders();
+          renderOrders();
+          updateSummaryStats();
+          updateChart();
+          showNotification('Order deleted.');
+        }
+      };
+    });
+  }
+
+  // Update order status (approve/reject)
+  function updateOrderStatus(id, status){
+    const idx = orders.findIndex(o => o.id === id);
+    if(idx === -1) return;
+    orders[idx].status = status;
+    saveOrders();
+    renderOrders();
+    updateSummaryStats();
+    updateChart();
+
+    // Simulate sending email confirmation
+    setTimeout(() => {
+      showNotification(`Order ${orders[idx].cardCode} ${status === 'approved' ? 'approved' : 'rejected'} and user notified by email.`);
+    }, 1000);
+  }
+
+  // Update summary stats in admin panel
+  function updateSummaryStats(){
+    totalOrdersSpan.textContent = orders.length;
+    totalAmountSpan.textContent = orders.reduce((sum,o) => sum + o.cardValue, 0).toFixed(2);
+    approvedCountSpan.textContent = orders.filter(o => o.status === 'approved').length;
+    pendingCountSpan.textContent = orders.filter(o => o.status === 'pending').length;
+  }
+
+  // Chart showing orders by status
+  let ordersChart;
+  function updateChart(){
+    if(!adminLoggedIn) return;
+    const counts = {
+      approved: orders.filter(o => o.status === 'approved').length,
+      pending: orders.filter(o => o.status === 'pending').length,
+      rejected: orders.filter(o => o.status === 'rejected').length,
+    };
+    const data = {
+      labels: ['Approved', 'Pending', 'Rejected'],
+      datasets: [{
+        label: 'Orders Count',
+        data: [counts.approved, counts.pending, counts.rejected],
+        backgroundColor: [
+          '#22c55e',
+          '#fbbf24',
+          '#ef4444',
+        ]
+      }]
+    };
+    if(ordersChart){
+      ordersChart.data = data;
+      ordersChart.update();
+    } else {
+      ordersChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: data,
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#cbd5e1' } }
+          }
+        }
+      });
+    }
+  }
+
+  // Filters and search event listeners
+  filterInput.addEventListener('input', renderOrders);
+  searchInput.addEventListener('input', renderOrders);
+  sortSelect.addEventListener('change', renderOrders);
+
+  // Close modal on click outside content
+  loginModal.addEventListener('click', e => {
+    if(e.target === loginModal){
+      loginModal.classList.remove('active');
+      loginModal.setAttribute('aria-hidden', 'true');
+      adminLoginBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+  // Close modal on Escape key
+  window.addEventListener('keydown', (e) => {
+    if(e.key === 'Escape' && loginModal.classList.contains('active')){
+      loginModal.classList.remove('active');
+      loginModal.setAttribute('aria-hidden', 'true');
+      adminLoginBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  // Example initial data if empty (for demo)
+  if(!localStorage.getItem('orders')){
+    orders = [
+      { id: 1, cardCode: 'GC123ABC', cardValue: 100, usdtWallet: 'TXYZ12345', status: 'pending', note: '', date: new Date().toISOString() },
+      { id: 2, cardCode: 'GC456DEF', cardValue: 50, usdtWallet: 'TXYZ67890', status: 'approved', note: 'Verified payment.', date: new Date(Date.now() - 86400000).toISOString() },
+      { id: 3, cardCode: 'GC789GHI', cardValue: 75, usdtWallet: 'TXYZ54321', status: 'rejected', note: 'Invalid wallet.', date: new Date(Date.now() - 3600000).toISOString() },
+    ];
+    saveOrders();
+  } else {
+    loadOrders();
+  }
+
+</script>
+</body>
+</html>
